@@ -4,11 +4,11 @@ window.LOOPER_CONFIG = {
   // Shown in the page title, header and share messages
   appName: 'Audio and video looper',
   // Google Auth Platform → Clients → your Web client → Client ID
-  clientId: 'YOUR_CLIENT_ID.apps.googleusercontent.com',
+  clientId: '745348622968-lk77vvt8dflai44qtt0pvo1qo7vl8ohc.apps.googleusercontent.com',
   // APIs & Services → Credentials → API key (restricted to Google Picker API + your site)
-  apiKey: 'YOUR_API_KEY',
+  apiKey: 'AIzaSyDwTnyYrh7BZFXBmKZ8yp9fmWFx4J9Pl1U',
   // Project number (Cloud console home page / IAM & Admin → Settings). Digits only.
-  projectNumber: 'YOUR_PROJECT_NUMBER',
+  projectNumber: '745348622968',
   // Folder created in My Drive for uploads
   folderName: 'Audio and Video Looper',
 };
