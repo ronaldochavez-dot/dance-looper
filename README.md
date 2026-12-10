@@ -1,6 +1,6 @@
 # Audio and video looper (Google Drive edition)
 
-A static web app for practicing choreography. You can add numbered markers to a video, tap a section to loop it, slow it down, mirror it, and use full-screen practice mode. Videos stay in your Google Drive. The markers and saved loops are stored on the video file, so everyone with edit access to the file sees the same ones.
+A static web app for practicing choreography, music, or anything else you learn from a recording. Works with video and audio files. You can add numbered markers, tap a section to loop it, slow it down, mirror it, and use full-screen practice mode. Files stay in your Google Drive. The markers and saved loops are stored on the file itself, so everyone with edit access to the file sees the same ones.
 
 Live site: https://ronaldochavez-dot.github.io/dance-looper/
 
@@ -9,10 +9,10 @@ Live site: https://ronaldochavez-dot.github.io/dance-looper/
 | Piece | Where it lives |
 |---|---|
 | Sign-in | Google Identity Services token flow. The only scope is `drive.file`, so the app sees just the files you add or upload through it. |
-| Add from Drive | Google Picker (My Drive, Shared with me, Shared drives), multi-select |
+| Add from Drive | Google Picker (My Drive, Shared with me, Shared drives), multi-select, videos and audio (MP4, MOV, WebM, MP3, M4A, WAV, AAC, OGG, FLAC, AIFF…) |
 | Upload | Resumable upload in 16 MB chunks to an **Audio and Video Looper** folder in My Drive. The original file is uploaded as-is, with no compression. |
-| Markers + saved loops | `appProperties` on the video file: chunked JSON in keys `d0…dN`, plus `dn` (chunk count) and `dur` |
-| Playback | Downloaded once with your access token, kept in the browser's Cache API, and played from a blob URL. Reopening a video doesn't download it again. |
+| Markers + saved loops | `appProperties` on the file: chunked JSON in keys `d0…dN`, plus `dn` (chunk count) and `dur` |
+| Playback | Downloaded once with your access token, kept in the browser's Cache API, and played from a blob URL. Reopening a file doesn't download it again. Audio files show a placeholder card instead of a picture. |
 | Share | Copies `…/#v=<fileId>`. When a friend opens it, a Picker opens showing only that file, and one tap gives the app access. You can also invite someone by email as an editor. |
 
 Settings, including the app name and upload folder name, are in `config.js`.

@@ -190,6 +190,7 @@ function norm(f) {
     canEdit: !!f.capabilities?.canEdit, canShare: !!f.capabilities?.canShare, canTrash: !!f.capabilities?.canTrash,
     from: f.ownedByMe ? '' : (f.sharingUser?.displayName || f.owners?.[0]?.displayName || ''),
     at: Date.parse(f.createdTime || f.modifiedTime) || 0,
+    audio: /^audio\//.test(f.mimeType || ''),
   };
 }
 // unsaved local edits (kept across reloads until they reach Drive)
@@ -210,7 +211,7 @@ async function refreshLib() {
   const out = []; let pageToken;
   do {
     const r = await api('files', { query: {
-      q: "mimeType contains 'video/' and trashed=false", fields: 'nextPageToken,files(' + FIELDS + ')',
+      q: "(mimeType contains 'video/' or mimeType contains 'audio/') and trashed=false", fields: 'nextPageToken,files(' + FIELDS + ')',
       pageSize: 200, corpora: 'allDrives', includeItemsFromAllDrives: true, supportsAllDrives: true, pageToken } });
     out.push(...(r.files || [])); pageToken = r.nextPageToken;
   } while (pageToken);
@@ -226,7 +227,8 @@ function card(f) {
   const th = ls.get('dl:th:' + f.id);
   const line = `${f.markers.length} marker${f.markers.length === 1 ? '' : 's'} · ${f.loops.length} saved loop${f.loops.length === 1 ? '' : 's'}`;
   return `<button class="card" data-id="${esc(f.id)}"><div class="thumb"${th ? ` style="background-image:url('${th}')"` : ''}>`
-    + (f.thumb && libLive ? `<img src="${esc(f.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '')
+    + (f.audio && !th ? '<svg class="i ico"><use href="#i-note"/></svg>' : '')
+    + (f.thumb && libLive && !f.audio ? `<img src="${esc(f.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '')
     + (f.dur ? `<span class="dur">${mmss(f.dur)}</span>` : '') + (cachedIds.has(f.id) ? '<span class="off">On device</span>' : '')
     + `</div><div class="meta"><b>${esc(f.title || 'Untitled')}</b><span>${esc(line)}</span>${f.from ? `<span>From ${esc(f.from)}</span>` : ''}</div></button>`;
 }
@@ -239,15 +241,18 @@ function renderLib() {
   if (!list.length) {
     g.innerHTML = !hasTok() ? '<div class="empty">Sign in with Google to see your videos.</div>'
       : !libLive ? '<div class="empty">Loading your videos…</div>'
-      : '<div class="empty">No videos yet. Tap <b>Add from Drive</b> to pick videos you already have, or <b>Upload</b> one from this device. This app only sees videos you add here or open from a shared link.</div>';
+      : '<div class="empty">No videos yet. Tap <b>Add from Drive</b> to pick videos or songs you already have, or <b>Upload</b> from this device. This app only sees files you add here or open from a shared link.</div>';
     return;
   }
-  if (!libLive) { note.hidden = false; note.textContent = 'Showing your library from last time. Videos marked “On device” play without signing in.'; }
+  if (!libLive) { note.hidden = false; note.textContent = 'Showing your library from last time. Files marked “On device” play without signing in.'; }
   g.innerHTML = list.map(card).join('');
 }
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = 'v=' + c.dataset.id; });
 
 /* ---------- Add from Drive (Google Picker) ---------- */
+const MEDIA_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/x-matroska', 'video/x-msvideo', 'video/3gpp', 'video/mpeg',
+  'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac', 'audio/x-aac', 'audio/wav', 'audio/x-wav', 'audio/vnd.wave',
+  'audio/ogg', 'audio/opus', 'audio/webm', 'audio/flac', 'audio/x-flac', 'audio/aiff', 'audio/x-aiff', 'audio/3gpp'].join(',');
 let pickerP = null;
 const loadPicker = () => pickerP || (pickerP = waitFor(() => window.gapi).then(() => new Promise((res, rej) =>
   gapi.load('picker', { callback: res, onerror: rej, timeout: 15000, ontimeout: rej }))).catch(e => { pickerP = null; throw e; }));
@@ -262,12 +267,12 @@ async function pick(fileId) {
     if (v.setMode) v.setMode(P.DocsViewMode.LIST);
     b.addView(v).enableFeature(P.Feature.NAV_HIDDEN).enableFeature(P.Feature.SUPPORT_DRIVES).setTitle('Tap the video, then Select');
   } else {
-    const mk = (label, cfg) => { const v = new P.DocsView(P.ViewId.DOCS_VIDEOS); cfg(v); if (v.setLabel) v.setLabel(label); return v; };
+    const mk = (label, cfg) => { const v = new P.DocsView(P.ViewId.DOCS).setMimeTypes(MEDIA_TYPES); cfg(v); if (v.setLabel) v.setLabel(label); return v; };
     b.addView(mk('My Drive', v => v.setOwnedByMe(true)))
       .addView(mk('Shared with me', v => v.setOwnedByMe(false)))
       .addView(mk('Shared drives', v => v.setEnableDrives(true).setIncludeFolders(true)))
       .enableFeature(P.Feature.MULTISELECT_ENABLED).enableFeature(P.Feature.SUPPORT_DRIVES)
-      .setTitle('Pick videos');
+      .setTitle('Pick videos or audio');
   }
   return new Promise(res => {
     b.setCallback(d => {
@@ -281,11 +286,11 @@ async function pick(fileId) {
 $('#bPick').onclick = () => withAuth(async () => {
   try {
     const ids = await pick(); if (!ids.length) return;
-    setStatus(`Adding ${ids.length} video${ids.length > 1 ? 's' : ''}…`);
+    setStatus(`Adding ${ids.length} file${ids.length > 1 ? 's' : ''}…`);
     const got = [];
     for (const id of ids) { try { got.push(await getFile(id)); unhide(id); } catch (e) {} }
     renderLib();
-    setStatus(got.length ? `Added ${got.length} video${got.length > 1 ? 's' : ''}.` : 'Couldn\'t add those videos.');
+    setStatus(got.length ? `Added ${got.length} file${got.length > 1 ? 's' : ''}.` : 'Couldn\'t add those files.');
     if (got.length === 1) location.hash = 'v=' + got[0].id;
   } catch (e) { if (e.needAuth) needAuth('Reconnect to Google to add videos.'); else toast('Couldn\'t open Google Drive. ' + errMsg(e)); }
 });
@@ -323,6 +328,7 @@ async function ensureFolder() {
   ls.set(k, id); return id;
 }
 function grab(v, w = 240) {
+  if (!v.videoWidth) return '';
   try {
     const c = document.createElement('canvas'), s = w / Math.max(1, v.videoWidth);
     c.width = w; c.height = Math.max(1, Math.round(v.videoHeight * s));
@@ -341,7 +347,8 @@ function probe(file) {
     v.src = u;
   });
 }
-const guessType = n => ({ mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo' })[(/\.(\w+)$/.exec(n) || [])[1]?.toLowerCase()] || 'video/mp4';
+const guessType = n => ({ mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/opus', flac: 'audio/flac', aif: 'audio/aiff', aiff: 'audio/aiff' })[(/\.(\w+)$/.exec(n) || [])[1]?.toLowerCase()] || 'video/mp4';
 function xput(url, body, headers, onUp) {
   return new Promise((res, rej) => {
     const x = new XMLHttpRequest(); x.open('PUT', url);
@@ -404,7 +411,7 @@ $('#fUp').addEventListener('change', async e => {
   uploading = true; let last = null, done = 0;
   try {
     for (let i = 0; i < fs.length; i++) { last = await uploadOne(fs[i], i, fs.length); done++; }
-    setStatus(`Uploaded ${done > 1 ? done + ' videos ' : ''}to the “${FOLDER_NAME}” folder in your Drive.`);
+    setStatus(`Uploaded ${done > 1 ? done + ' files ' : ''}to the “${FOLDER_NAME}” folder in your Drive.`);
     if (fs.length === 1 && last) location.hash = 'v=' + last.id;
   } catch (err) {
     setStatus(done ? `Uploaded ${done} of ${fs.length}.` : '');
@@ -461,10 +468,10 @@ async function download(f, onP, signal, noCache) {
       const m = await c.match(key);
       if (m) { cachedIds.add(f.id); askPersist(); return await m.blob(); }
     } catch (e) { if (e.name === 'AbortError' || signal?.aborted) throw e; }
-    toast('Not enough space to keep this video on the device, so it will download again next time.');
+    toast('Not enough space to keep this file on the device, so it will download again next time.');
     return download(f, onP, signal, true);
   }
-  if (HAS_CACHE && !noCache) toast('Not enough space to keep this video on the device, so it will download again next time.');
+  if (HAS_CACHE && !noCache) toast('Not enough space to keep this file on the device, so it will download again next time.');
   return new Response(body, { headers: { 'Content-Type': type } }).blob();
 }
 
@@ -485,12 +492,12 @@ function showLoad(msg, p, btn) {
 async function loadVideo(f) {
   dlCtl?.abort(); const ctl = dlCtl = new AbortController();
   const still = () => ctl === dlCtl && cur && cur.id === f.id;
-  setSrc(null); retyped = false; showLoad('Opening the video…', null);
+  setSrc(null); retyped = false; showLoad('Opening…', null);
   try {
     let blob = await fromCache(f);
     if (!still()) return;
     if (!blob) {
-      if (!hasTok()) { showLoad('Sign in to download this video.', null, { label: 'Sign in with Google', act: 'signin', fn: () => signIn() }); return; }
+      if (!hasTok()) { showLoad('Sign in to download this file.', null, { label: 'Sign in with Google', act: 'signin', fn: () => signIn() }); return; }
       showLoad('Downloading… 0%', 0);
       blob = await download(f, (p, got, total) => { if (still()) showLoad(`Downloading… ${Math.floor(p * 100)}%` + (total ? ` (${mb(got)} of ${mb(total)})` : ''), p); }, ctl.signal);
     }
@@ -499,21 +506,21 @@ async function loadVideo(f) {
   } catch (e) {
     if (e.name === 'AbortError' || !still()) return;
     if (e.needAuth) showLoad('Your Google sign-in expired.', null, { label: 'Reconnect', act: 'signin', fn: () => signIn() });
-    else showLoad('Couldn\'t download the video. ' + errMsg(e), null, { label: 'Try again', fn: () => loadVideo(cur.f) });
+    else showLoad('Couldn\'t download it. ' + errMsg(e), null, { label: 'Try again', fn: () => loadVideo(cur.f) });
   }
 }
 async function openFile(id) {
   const seq = ++openSeq;
   let f = files[id];
   if (!f) {
-    if (!hasTok()) { showLib(); setStatus('Sign in to open the video that was shared with you.'); return; }
+    if (!hasTok()) { showLib(); setStatus('Sign in to open the file that was shared with you.'); return; }
     try { f = await getFile(id); }
     catch (e) {
       if (seq !== openSeq) return;
       showLib();
-      if (e.needAuth) setStatus('Sign in to open the video that was shared with you.');
+      if (e.needAuth) setStatus('Sign in to open the file that was shared with you.');
       else if (e.status === 404 || e.status === 403) askGrant(id);
-      else toast('Couldn\'t open that video. ' + errMsg(e));
+      else toast('Couldn\'t open that file. ' + errMsg(e));
       return;
     }
     if (seq !== openSeq) return;
@@ -530,8 +537,13 @@ function showPlayer() {
   const last = ls.get('dl:last:' + cur.id) || {};
   loop = last.s != null ? { s: last.s, e: last.e } : null; setSpeed(last.r || 1); reps = 0; sel = -1; $('#reps').hidden = true;
   $('#ttl').value = cur.data.title || '';
+  setAudio(!!cur.f.audio);
   $('#libView').hidden = true; $('#plView').hidden = false; scrollTo(0, 0);
   renderAll();
+}
+function setAudio(on) { // audio files: show a card instead of a black screen; mirroring makes no sense
+  $('#aud').hidden = !on; $('#audT').textContent = on ? cur?.data.title || '' : '';
+  $('#bMirror').hidden = on; if (on) { V.classList.remove('mir'); $('#bMirror').classList.remove('on'); }
 }
 function showLib() {
   V.pause(); dlCtl?.abort(); dlCtl = null;
@@ -603,7 +615,7 @@ async function refreshCur() {
       sel = -1; renderTimeline(); renderChips();
     }
     updLock();
-  } catch (e) { if (e.status === 404) toast('This video is no longer available in Drive.'); }
+  } catch (e) { if (e.status === 404) toast('This file is no longer available in Drive.'); }
 }
 setInterval(() => { if (document.visibilityState === 'visible') refreshCur(); }, 30000);
 document.addEventListener('visibilitychange', () => {
@@ -682,6 +694,7 @@ const setPP = () => {
 V.addEventListener('play', setPP); V.addEventListener('pause', setPP);
 V.addEventListener('loadedmetadata', () => {
   V.playbackRate = speed;
+  if (cur && !V.videoWidth) setAudio(true);
   if (cur && isFinite(V.duration)) { const had = cur.f.dur; cur.data.dur = V.duration; if (!had && canEdit()) save(); }
   if (loop) V.currentTime = loop.s;
   renderTimeline();
@@ -694,8 +707,8 @@ V.addEventListener('timeupdate', () => { // keep a local thumbnail in case Drive
 V.addEventListener('emptied', () => thumbed = false);
 V.addEventListener('error', () => {
   if (!cur || !vblob) return;
-  if (!retyped && vblob.type !== 'video/mp4') { retyped = true; setSrc(new Blob([vblob], { type: 'video/mp4' })); return; } // e.g. .mov files
-  showLoad('This video format can\'t play in this browser. Try another browser, or export it as MP4 (H.264).', null);
+  if (!retyped && !cur.f.audio && vblob.type !== 'video/mp4') { retyped = true; setSrc(new Blob([vblob], { type: 'video/mp4' })); return; } // e.g. .mov files
+  showLoad(cur.f.audio ? 'This audio format can\'t play in this browser. Try another browser, or export it as MP3 or M4A.' : 'This video format can\'t play in this browser. Try another browser, or export it as MP4 (H.264).', null);
 });
 $('#bLoop').onclick = () => { looping = !looping; ['#bLoop', '#fLoop'].forEach(s => { $(s).classList.toggle('on', looping); $(s).setAttribute('aria-label', looping ? 'Loop on' : 'Loop off'); }); };
 /* full-screen practice mode */
@@ -768,7 +781,7 @@ $('#chips').addEventListener('click', async e => {
   if (d) { if (locked || !canEdit()) return; const l = L[+d.dataset.d]; if (await ask({ title: 'Delete “' + l.n + '”?', ok: 'Delete' })) { L.splice(L.indexOf(l), 1); save(); renderChips(); } return; }
   if (b) { const l = L[+b.dataset.i]; loop = { s: l.s, e: l.e }; setSpeed(l.r || 1); reps = 0; V.currentTime = l.s; remember(); renderTimeline(); }
 });
-$('#ttl').addEventListener('change', () => { if (!cur || !canEdit()) return; cur.data.title = $('#ttl').value.trim().slice(0, 80) || 'Untitled'; save(); });
+$('#ttl').addEventListener('change', () => { if (!cur || !canEdit()) return; cur.data.title = $('#ttl').value.trim().slice(0, 80) || 'Untitled'; if (!$('#aud').hidden) $('#audT').textContent = cur.data.title; save(); });
 $('#bMirror').onclick = () => { const on = V.classList.toggle('mir'); $('#bMirror').classList.toggle('on', on); };
 function updLock() {
   const ro = cur && !canEdit();
@@ -789,11 +802,11 @@ $('#bRemove').onclick = async () => {
   if (cachedIds.has(f.id)) opts.push({ v: 'dev', label: 'Delete the download from this device' });
   if (f.canTrash) opts.push({ v: 'trash', label: 'Move to Google Drive trash (for everyone)', bad: true });
   opts.push({ v: 'hide', label: 'Hide from my library' });
-  const v = await ask({ title: 'Remove this video?', body: f.canTrash ? '' : 'You don\'t own this file, so it stays in Drive.', options: opts });
+  const v = await ask({ title: cur.f.audio ? 'Remove this audio?' : 'Remove this video?', body: f.canTrash ? '' : 'You don\'t own this file, so it stays in Drive.', options: opts });
   if (!v) return;
   if (v === 'dev') { await dropCache(f.id); toast('Removed from this device. It will download again next time you open it.'); return; }
   if (v === 'hide') { ls.set('dl:hidden', [...new Set([...hidden(), f.id])]); await dropCache(f.id); location.hash = ''; toast('Hidden. Add it again any time from Drive.'); return; }
-  if (!await ask({ title: 'Move to trash for everyone?', body: 'The video, its markers and saved loops go to your Google Drive trash. Anyone you shared it with loses it too. You can restore it from Drive for 30 days.', ok: 'Move to trash' })) return;
+  if (!await ask({ title: 'Move to trash for everyone?', body: 'The file, its markers and saved loops go to your Google Drive trash. Anyone you shared it with loses it too. You can restore it from Drive for 30 days.', ok: 'Move to trash' })) return;
   withAuth(async () => {
     try {
       await api('files/' + encodeURIComponent(f.id), { method: 'PATCH', body: { trashed: true }, query: { supportsAllDrives: true, fields: 'id' } });
