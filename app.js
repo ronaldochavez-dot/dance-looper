@@ -1,4 +1,4 @@
-/* Dance looper — Google Drive edition.
+/* Audio and video looper — Google Drive edition.
    Storage: videos live in Google Drive (scope drive.file). Markers and saved loops are stored
    on the video file itself in appProperties, as chunked JSON. Downloaded videos are kept in
    the Cache API so reopening a video doesn't download it again. */
@@ -8,7 +8,8 @@ const CFG = window.LOOPER_CONFIG || {};
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE = 'https://www.googleapis.com/drive/v3/';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
-const FOLDER_NAME = CFG.folderName || 'Dance Looper';
+const APP = CFG.appName || 'Audio and video looper';
+const FOLDER_NAME = CFG.folderName || 'Audio and Video Looper';
 const FIELDS = 'id,name,mimeType,size,md5Checksum,headRevisionId,thumbnailLink,videoMediaMetadata(durationMillis),appProperties,createdTime,modifiedTime,ownedByMe,owners(displayName),sharingUser(displayName),capabilities(canEdit,canShare,canTrash)';
 const set_ = v => v && !/YOUR_/.test(String(v));
 const CONFIGURED = set_(CFG.clientId) && set_(CFG.apiKey) && set_(CFG.projectNumber);
@@ -88,7 +89,7 @@ function onToken(r) {
   if (r.error) { afterAuth = []; toast('Google sign-in didn\'t finish: ' + r.error); return; }
   if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
     afterAuth = [];
-    toast('Dance looper needs access to the Drive files you use with it. Sign in again and leave the Drive box ticked.');
+    toast(APP + ' needs access to the Drive files you use with it. Sign in again and leave the Drive box ticked.');
     return;
   }
   tok = r.access_token; tokExp = Date.now() + (+r.expires_in || 3599) * 1000;
@@ -236,7 +237,7 @@ function renderLib() {
   note.hidden = true;
   if (!CONFIGURED) { g.innerHTML = '<div class="empty"><b>Setup needed.</b> Put your Google client ID, API key and project number in <code>config.js</code>, then reload.</div>'; return; }
   if (!list.length) {
-    g.innerHTML = !hasTok() ? '<div class="empty">Sign in with Google to see your dance videos.</div>'
+    g.innerHTML = !hasTok() ? '<div class="empty">Sign in with Google to see your videos.</div>'
       : !libLive ? '<div class="empty">Loading your videos…</div>'
       : '<div class="empty">No videos yet. Tap <b>Add from Drive</b> to pick videos you already have, or <b>Upload</b> one from this device. This app only sees videos you add here or open from a shared link.</div>';
     return;
@@ -266,7 +267,7 @@ async function pick(fileId) {
       .addView(mk('Shared with me', v => v.setOwnedByMe(false)))
       .addView(mk('Shared drives', v => v.setEnableDrives(true).setIncludeFolders(true)))
       .enableFeature(P.Feature.MULTISELECT_ENABLED).enableFeature(P.Feature.SUPPORT_DRIVES)
-      .setTitle('Pick dance videos');
+      .setTitle('Pick videos');
   }
   return new Promise(res => {
     b.setCallback(d => {
@@ -294,7 +295,7 @@ let grantId = null;
 function askGrant(id) {
   grantId = id;
   $('#grant').hidden = false;
-  $('#grantMsg').textContent = 'Someone shared a dance video with you. In the Google window, tap the video, then Select. That lets this app open it.';
+  $('#grantMsg').textContent = 'Someone shared a video with you. In the Google window, tap the video, then Select. That lets this app open it.';
   pick(id).then(ids => afterGrant(id, ids)).catch(e => {
     if (e.needAuth) needAuth('Reconnect to Google to open the shared video.');
     else $('#grantMsg').textContent = 'Couldn\'t open the Google window. Tap “Choose the video” to try again.';
@@ -818,7 +819,7 @@ $('#sCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(u); toast('Link copied.'); }
   catch (e) { await ask({ title: 'Copy this link', input: u, ok: 'Done' }); }
 };
-$('#sNative').onclick = () => navigator.share({ title: cur.data.title, text: 'Practice this with me in Dance looper', url: shareLink(cur.id) }).catch(() => {});
+$('#sNative').onclick = () => navigator.share({ title: cur.data.title, text: 'Practice this with me in ' + APP, url: shareLink(cur.id) }).catch(() => {});
 $('#sForm').addEventListener('submit', e => {
   e.preventDefault();
   const email = $('#sEmail').value.trim(), id = cur.id, title = cur.data.title;
@@ -828,7 +829,7 @@ $('#sForm').addEventListener('submit', e => {
     try {
       await api('files/' + encodeURIComponent(id) + '/permissions', { method: 'POST', body: { type: 'user', role: 'writer', emailAddress: email },
         query: { sendNotificationEmail: true, supportsAllDrives: true, fields: 'id',
-          emailMessage: `Let's practice "${title}" together. Open it in Dance looper to see the markers and saved loops: ${shareLink(id)}` } });
+          emailMessage: `Let's practice "${title}" together. Open it in ${APP} to see the markers and saved loops: ${shareLink(id)}` } });
       $('#sRes').textContent = `Invited ${email} as an editor. Google is emailing them the link.`; $('#sEmail').value = '';
     } catch (err) { $('#sRes').textContent = 'Couldn\'t invite them. ' + errMsg(err); }
     finally { $('#sGo').disabled = false; }
@@ -846,14 +847,15 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- start ---------- */
+document.title = APP; $('#appName').textContent = APP;
 updateHeader(); renderLib(); scanCache();
 if (!CONFIGURED) { setStatus('Setup needed: fill in config.js.'); return; }
 initAuth();
 loadPicker().catch(() => {});
 if (hasTok()) authed();
 else {
-  if (hashId() && !files[hashId()]) setStatus('Someone shared a dance video with you. Sign in with Google to open it.');
-  else if (!Object.keys(files).length) setStatus('Sign in with Google to see your dance videos.');
+  if (hashId() && !files[hashId()]) setStatus('Someone shared a video with you. Sign in with Google to open it.');
+  else if (!Object.keys(files).length) setStatus('Sign in with Google to see your videos.');
   route();
 }
 })();

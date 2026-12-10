@@ -1,4 +1,4 @@
-# Dance looper (Google Drive edition)
+# Audio and video looper (Google Drive edition)
 
 A static web app for practicing choreography. You can add numbered markers to a video, tap a section to loop it, slow it down, mirror it, and use full-screen practice mode. Videos stay in your Google Drive. The markers and saved loops are stored on the video file, so everyone with edit access to the file sees the same ones.
 
@@ -10,19 +10,19 @@ Live site: https://ronaldochavez-dot.github.io/dance-looper/
 |---|---|
 | Sign-in | Google Identity Services token flow. The only scope is `drive.file`, so the app sees just the files you add or upload through it. |
 | Add from Drive | Google Picker (My Drive, Shared with me, Shared drives), multi-select |
-| Upload | Resumable upload in 16 MB chunks to a **Dance Looper** folder in My Drive. The original file is uploaded as-is, with no compression. |
+| Upload | Resumable upload in 16 MB chunks to an **Audio and Video Looper** folder in My Drive. The original file is uploaded as-is, with no compression. |
 | Markers + saved loops | `appProperties` on the video file: chunked JSON in keys `d0…dN`, plus `dn` (chunk count) and `dur` |
 | Playback | Downloaded once with your access token, kept in the browser's Cache API, and played from a blob URL. Reopening a video doesn't download it again. |
 | Share | Copies `…/#v=<fileId>`. When a friend opens it, a Picker opens showing only that file, and one tap gives the app access. You can also invite someone by email as an editor. |
 
-Settings are in `config.js`.
+Settings, including the app name and upload folder name, are in `config.js`.
 
 ## Google Cloud setup (one time, about 10 minutes)
 
-1. **Create a project.** Go to https://console.cloud.google.com/projectcreate, name it something like "Dance Looper", and click Create. Make sure it's selected in the top bar.
+1. **Create a project.** Go to https://console.cloud.google.com/projectcreate, name it something like "Audio and Video Looper", and click Create. Make sure it's selected in the top bar.
 2. **Enable the APIs.** Go to *APIs & Services → Library* and enable **Google Drive API** and **Google Picker API**.
 3. **Set up the consent screen.** Go to *Google Auth Platform* (https://console.cloud.google.com/auth/overview) and click **Get started**.
-   - App name: `Dance Looper`. Support email: your email.
+   - App name: `Audio and Video Looper`. Support email: your email.
    - Audience: **External**.
    - Contact email: your email. Agree to the policy, then Create.
 4. **Add the scope.** In *Google Auth Platform → Data Access*, click **Add or remove scopes**, tick `.../auth/drive.file`, and Save. It's a non-sensitive scope, so no verification is needed.
@@ -46,7 +46,7 @@ Settings are in `config.js`.
 
 1. Make sure the friend is a **test user** (step 5) or that the app is published.
 2. Open the video, tap **Share**, then **Invite by email**. This makes them an editor in Drive and Google emails them the link.
-   - If they can already see the file in Drive, for example because you shared the Dance Looper folder with them, **Copy link** is enough.
+   - If they can already see the file in Drive, for example because you shared the Audio and Video Looper folder with them, **Copy link** is enough.
 3. They open the link, sign in, and tap the video in the Google window. The app opens it with your markers.
 
 Editors can change markers and loops, and changes show up for everyone (the app checks for updates every 30 seconds). Viewers can loop and slow down sections, but can't change the saved markers.
