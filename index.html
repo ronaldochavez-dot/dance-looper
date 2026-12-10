@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dance looper</title>
+<meta name="description" content="Loop sections of dance videos stored in your Google Drive. Numbered markers, practice speeds, mirror, and saved loops that travel with the video file.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a rehearsal-room tool — quick, loud where it matters, quiet elsewhere
+   IDEA: a choreographer's cue sheet: counts and sections laid over the music
+   PICTURE: the player itself — video, numbered cue pins, loopable sections
+   COLOUR and TYPE: white / ink, electric blue for loops, hot pink for cue pins; Archivo
+   LAYOUT: library list, then a full-height player with thumb-reach controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111216);--ink:light-dark(#15161a,#f1f1f4);--mut:light-dark(#62656f,#9ea1ad);--line:light-dark(#e4e4ea,#2b2d35);--card:light-dark(#f3f3f6,#1b1c23);--blue:light-dark(#2347ff,#5f7cff);--blue2:light-dark(#dfe5ff,#232c5c);--pink:light-dark(#ff2e74,#ff5590)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3{line-height:1.05;text-wrap:balance;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5l-9 7 9 7z" fill="currentColor"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5l9 7-9 7z" fill="currentColor"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+<symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 3"/><path d="M9 7L3 17h6zM15 7l6 10h-6z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5M11 8.5v5"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 20L20 4"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 11v6M9 14h6"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+</svg>
+
+<!-- ===== Library ===== -->
+<style>
+.top{background:var(--blue);color:#fff;padding:clamp(28px,5vw,56px) max(5vw,16px) 28px}
+.top .in{max-width:900px;margin:0 auto}
+.top h1{font-size:clamp(34px,7vw,52px);font-weight:800;letter-spacing:-.02em}
+.top p{margin:8px 0 22px;max-width:52ch;opacity:.9}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.big{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;font-weight:700;background:#fff;color:#1a2fb3;cursor:pointer}
+.big:disabled{opacity:.6}
+.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.big input{position:absolute;width:1px;height:1px;opacity:0}
+.grant{margin-top:16px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.14);max-width:560px}
+.grant p{margin:0 0 12px;opacity:1}
+.grant .ghost{min-height:44px;padding:0 16px}
+.status{margin-top:14px;font-size:14px;min-height:1.4em;opacity:.95}
+.prog{margin-top:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden;max-width:420px}
+.prog i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+.acct{margin-top:6px;font-size:14px;opacity:.9;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.acct button{color:#fff;text-decoration:underline;font-size:14px;padding:8px 2px}
+.lib{padding:24px max(5vw,16px) 60px}.lib .in{max-width:900px;margin:0 auto}
+.lib h2{font-size:20px;margin:18px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.card{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;text-align:left;padding:10px;border-radius:16px;background:var(--card);min-height:84px;align-items:center}
+.card:hover{box-shadow:inset 0 0 0 2px var(--blue)}
+.thumb{position:relative;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,var(--blue),var(--pink));background-size:cover;background-position:center}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:5px;bottom:5px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:6px}
+.off{position:absolute;left:5px;top:5px;font-size:11px;font-weight:800;color:#fff;background:var(--blue);padding:1px 6px;border-radius:6px}
+.meta b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta span{display:block;font-size:14px;color:var(--mut)}
+.empty{padding:22px;border:2px dashed var(--line);border-radius:16px;color:var(--mut)}
+.note{font-size:14px;color:var(--mut);margin:-4px 0 12px}
+</style>
+<main id="libView">
+  <header class="top"><div class="in">
+    <h1>Dance looper</h1>
+    <p>Your dance videos live in Google Drive. Mark the counts, loop any section at practice speed, and share with your crew. Markers travel with the video file.</p>
+    <div class="acts" id="actsOut">
+      <button class="big" id="bSignIn" disabled><svg class="i"><use href="#i-user"/></svg><span id="signInLbl">Sign in with Google</span></button>
+    </div>
+    <div class="acts" id="actsIn" hidden>
+      <button class="big" id="bPick"><svg class="i"><use href="#i-folder"/></svg>Add from Drive</button>
+      <label class="big ghost" id="upLbl"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" accept="video/*" multiple id="fUp"></label>
+    </div>
+    <div class="grant" id="grant" hidden>
+      <p id="grantMsg"></p>
+      <div class="acts"><button class="big" id="bGrant">Choose the video</button><button class="big ghost" id="bGrantNo">Not now</button></div>
+    </div>
+    <div class="status" id="status" role="status"></div>
+    <div class="prog" id="prog" hidden><i id="progBar"></i></div>
+    <div class="acct" id="acct" hidden><span id="who"></span><span aria-hidden="true">·</span><button id="bOut">Sign out</button></div>
+  </div></header>
+  <section class="lib"><div class="in">
+    <h2>Your videos</h2>
+    <p class="note" id="libNote" hidden></p>
+    <div class="grid" id="grid"></div>
+  </div></section>
+</main>
+
+<!-- ===== Player ===== -->
+<style>
+.pl{min-height:100dvh;display:flex;flex-direction:column;max-width:900px;margin:0 auto}
+.ph{display:flex;align-items:center;gap:4px;padding:8px max(2vw,8px)}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;flex:none}
+.ib.on{background:var(--blue);color:#fff}
+.ttl{flex:1;font:700 18px Archivo,sans-serif;color:var(--ink);background:transparent;border:0;padding:8px;border-radius:10px}
+.ttl:not([readonly]):hover{background:var(--card)}
+.stage{position:relative;background:#000;flex:1 1 auto;min-height:220px;max-height:58dvh;display:flex}
+.stage video{width:100%;height:100%;max-height:58dvh;object-fit:contain;display:block}
+.stage video.mir{transform:scaleX(-1)}
+.load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;color:#fff;background:rgba(0,0,0,.65);z-index:1}
+.load p{margin:0;font-weight:700;max-width:34ch}
+.load .prog{width:min(70vw,320px);margin:0;max-width:none}
+.load button{min-height:44px;padding:0 20px;border-radius:999px;background:#fff;color:#15161a;font-weight:700}
+.ladder{display:flex;gap:6px;overflow-x:auto;padding:10px max(2vw,8px) 0;scrollbar-width:none}
+.ladder button{flex:none;min-width:52px;min-height:40px;padding:0 10px;font-weight:800;font-size:15px;border-radius:999px;background:var(--card)}
+.ladder button.on{color:#fff;background:var(--pink)}
+.hud{position:absolute;left:8px;top:8px;display:flex;gap:6px;font-size:13px;font-weight:700;color:#fff;pointer-events:none;z-index:2}
+.hud span{background:rgba(0,0,0,.55);padding:3px 8px;border-radius:8px}
+.hud .lp{background:var(--blue)}
+/* full-screen practice mode */
+.fbar,.mini{display:none}
+body.focus{overflow:hidden}
+body.focus .pl{position:fixed;inset:0;z-index:15;max-width:none;background:#000;color:#fff;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.focus .pl>*:not(.stage):not(.fbar){display:none!important}
+body.focus .stage{flex:1 1 auto;max-height:none;min-height:0}
+body.focus .stage video{max-height:none;position:absolute;inset:0}
+body.focus .fbar{display:block;padding:6px 10px 10px;background:#000}
+body.focus.bare .fbar{display:none}
+body.focus.bare .mini{display:flex;position:absolute;right:10px;bottom:10px;gap:8px;z-index:2}
+.mini button{min-height:44px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.mtl{position:relative;height:30px;touch-action:none;cursor:pointer}
+.mtl::before{content:"";position:absolute;left:0;right:0;top:12px;height:6px;border-radius:3px;background:#2c2e36}
+.mlb{position:absolute;top:8px;height:14px;border-radius:4px;background:var(--blue);opacity:.85}
+.mmk{position:absolute;top:9px;width:2px;height:12px;margin-left:-1px;background:var(--pink)}
+.mhd{position:absolute;top:4px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:#fff}
+.frow{display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.5vw,10px)}
+.frow button{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#1d1f26;color:#fff;flex:none}
+.frow button.on{background:var(--blue)}
+.frow .fpp{width:58px;height:58px;background:var(--pink)}
+.frow .fsp{width:auto;min-width:58px;padding:0 10px;border-radius:999px;font-weight:800;font-size:15px}
+</style>
+<section class="pl" id="plView" hidden>
+  <div class="ph">
+    <button class="ib" id="bBack" aria-label="Back to library"><svg class="i"><use href="#i-back"/></svg></button>
+    <input class="ttl" id="ttl" aria-label="Video name" maxlength="80">
+    <button class="ib" id="bShare" aria-label="Share this video" title="Share"><svg class="i"><use href="#i-share"/></svg></button>
+    <button class="ib" id="bMirror" aria-label="Mirror video" title="Mirror"><svg class="i"><use href="#i-mirror"/></svg></button>
+    <button class="ib" id="bLock" aria-label="Lock markers" title="Lock markers and loop"><svg class="i"><use href="#i-unlock"/></svg></button>
+    <button class="ib" id="bFull" aria-label="Full screen practice" title="Full screen (F)"><svg class="i"><use href="#i-full"/></svg></button>
+  </div>
+  <div class="stage" id="stage">
+    <video id="vid" playsinline preload="auto"></video>
+    <div class="load" id="load" hidden><p id="loadMsg"></p><div class="prog" id="loadProg" hidden><i id="loadBar"></i></div><button id="loadBtn" hidden></button></div>
+    <div class="hud"><span id="tNow">0:00.0</span><span class="lp" id="lpLbl" hidden></span><span id="reps" hidden></span></div>
+    <div class="mini"><button id="mPlay" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button><button id="mShow">Controls</button></div>
+  </div>
+  <div class="fbar">
+    <div class="mtl" id="mtl" aria-label="Timeline, drag to scrub"><div class="mlb" id="mlb" hidden></div><div id="mmks"></div><div class="mhd" id="mhd"></div></div>
+    <div class="frow">
+      <button id="fExit" aria-label="Exit full screen"><svg class="i"><use href="#i-shrink"/></svg></button>
+      <button id="fLoop" class="on" aria-label="Loop"><svg class="i"><use href="#i-loop"/></svg></button>
+      <button id="fPrev" aria-label="Previous marker"><svg class="i"><use href="#i-prev"/></svg></button>
+      <button id="fPlay" class="fpp" aria-label="Play"><svg class="i"><use href="#i-play"/></svg></button>
+      <button id="fNext" aria-label="Next marker"><svg class="i"><use href="#i-next"/></svg></button>
+      <button id="fSpeed" class="fsp" aria-label="Change speed">1x</button>
+      <button id="fHide" aria-label="Hide controls"><svg class="i"><use href="#i-eye"/></svg></button>
+    </div>
+  </div>
+  <div class="ladder" id="ladder" aria-label="Speed"></div>
+
+<style>
+.tlw{padding:10px max(2vw,8px) 4px;display:flex;gap:6px;align-items:flex-start}
+.tl{flex:1;overflow-x:auto;overflow-y:hidden;border-radius:12px;background:var(--card);scrollbar-width:thin}
+.tin{position:relative;height:108px;min-width:100%}
+.pins{position:absolute;left:0;right:0;top:4px;height:28px}
+.pin{position:absolute;transform:translateX(-50%);min-width:28px;height:26px;padding:0 6px;border-radius:8px;background:var(--pink);color:#fff;font-size:13px;font-weight:800}
+.pin.sel{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--pink)}
+.lane{position:absolute;left:0;right:0;top:34px;height:38px;background:light-dark(#e7e8ee,#262832);touch-action:none;cursor:pointer}
+.lbox{position:absolute;top:0;bottom:0;background:var(--blue2);box-shadow:inset 0 3px 0 var(--blue),inset 0 -3px 0 var(--blue)}
+.mline{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--pink)}
+.head{position:absolute;top:30px;height:46px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;pointer-events:none}
+.secs{position:absolute;left:0;right:0;top:76px;height:28px}
+.sec{position:absolute;top:0;bottom:0;border-radius:6px;font-size:12px;font-weight:700;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 2px;border-left:2px solid var(--bg);border-right:2px solid var(--bg);background:light-dark(#ececf1,#20222a)}
+.sec.on{background:var(--blue);color:#fff}
+.hint{padding:0 max(2vw,8px);font-size:13px;color:var(--mut);min-height:1.3em}
+</style>
+  <div class="tlw">
+    <div class="tl" id="tl"><div class="tin" id="tin">
+      <div class="pins" id="pins"></div>
+      <div class="lane" id="lane" aria-label="Timeline, drag to scrub"><div class="lbox" id="lbox" hidden></div><div id="mlines"></div></div>
+      <div class="secs" id="secs"></div>
+      <div class="head" id="head"></div>
+    </div></div>
+    <button class="ib" id="bZoom" aria-label="Zoom timeline" title="Zoom timeline"><svg class="i"><use href="#i-zoom"/></svg></button>
+  </div>
+  <div class="hint" id="hint"></div>
+
+<style>
+.tr{display:flex;justify-content:center;align-items:center;gap:clamp(4px,2vw,14px);padding:10px 8px 4px}
+.tr .ib{width:52px;height:52px;border-radius:50%;background:var(--card)}
+.tr .ib.on{background:var(--blue);color:#fff}
+.tr .pp{width:72px;height:72px;background:var(--pink);color:#fff}
+.tr .pp svg{width:30px;height:30px}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:6px 8px 4px}
+.tool{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--card);font-weight:700;font-size:15px}
+.tool:disabled{opacity:.4}
+.saved{padding:12px max(2vw,8px) 32px}
+.saved h2{font-size:17px;margin:4px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;border-radius:999px;background:var(--blue2);overflow:hidden}
+.chip button{min-height:44px;padding:0 6px 0 14px;font-weight:700;font-size:15px}
+.chip small{color:var(--mut);font-weight:500;margin-left:6px}
+.chip .del{padding:0 10px;color:var(--mut)}
+.del svg{width:16px;height:16px}
+.dz{margin-top:22px;font-size:14px;color:var(--mut);background:none;text-decoration:underline;min-height:44px}
+</style>
+  <div class="tr">
+    <button class="ib on" id="bLoop" aria-label="Loop on" title="Loop (L)"><svg class="i"><use href="#i-loop"/></svg></button>
+    <button class="ib" id="bPrev" aria-label="Previous marker" title="Previous marker (←)"><svg class="i"><use href="#i-prev"/></svg></button>
+    <button class="ib pp" id="bPlay" aria-label="Play" title="Play (space)"><svg class="i"><use href="#i-play"/></svg></button>
+    <button class="ib" id="bNext" aria-label="Next marker" title="Next marker (→)"><svg class="i"><use href="#i-next"/></svg></button>
+    <button class="ib" id="bClear" aria-label="Clear loop" title="Clear loop"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="tools">
+    <button class="tool" id="bMark"><svg class="i"><use href="#i-flag"/></svg>Add marker</button>
+    <button class="tool" id="bDel"><svg class="i"><use href="#i-trash"/></svg>Delete marker</button>
+    <button class="tool" id="bSaveLoop"><svg class="i"><use href="#i-save"/></svg>Save loop</button>
+  </div>
+  <div class="saved">
+    <h2>Saved loops</h2>
+    <div class="chips" id="chips"></div>
+    <button class="dz" id="bRemove">Remove this video…</button>
+  </div>
+</section>
+
+<!-- ===== Dialogs, toast, reconnect bar ===== -->
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:20}
+.dbox{background:var(--bg);border-radius:18px;padding:20px;width:min(100%,400px);box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:calc(100dvh - 32px);overflow:auto}
+.dbox h2{font-size:20px;margin-bottom:8px}.dbox h3{font-size:16px;margin:18px 0 6px}.dbox p{margin:0 0 12px;color:var(--mut)}
+.dbox .sm{font-size:14px}
+.dbox input{width:100%;font:16px Archivo,sans-serif;padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:14px}
+.drow{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.drow button{min-height:44px;padding:0 18px;border-radius:999px;font-weight:700;background:var(--card)}
+.drow .ok,.dbox .ok{background:var(--blue);color:#fff}
+.dopts{display:grid;gap:8px;margin-bottom:12px}
+.dopts button{min-height:48px;border-radius:12px;background:var(--card);font-weight:700;text-align:left;padding:8px 14px}
+.dopts .bad{color:var(--pink)}
+.srow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.srow button{min-height:44px;padding:0 18px;border-radius:999px;font-weight:700;background:var(--card)}
+.sform{display:flex;gap:8px}.sform input{margin:0;flex:1}
+.sform button{min-height:48px;padding:0 18px;border-radius:999px;font-weight:700;flex:none}
+.sres{font-size:14px;min-height:1.3em;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:min(92vw,460px);font-size:15px;z-index:30}
+.reauth{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:25;display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:999px;font-size:14px;font-weight:600;width:max-content;max-width:94vw;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.reauth button{background:var(--blue);color:#fff;border-radius:999px;min-height:40px;padding:0 14px;font-weight:700;flex:none}
+</style>
+<div class="dlg" id="dlg" hidden><form class="dbox" id="dform"><h2 id="dT"></h2><p id="dP"></p><input id="dI"><div class="dopts" id="dOpts"></div><div class="drow"><button type="button" id="dNo">Cancel</button><button class="ok" id="dOk">OK</button></div></form></div>
+
+<div class="dlg" id="sdlg" hidden><div class="dbox" role="dialog" aria-modal="true" aria-labelledby="sT">
+  <h2 id="sT">Share this video</h2>
+  <p class="sm">Send the link. When a friend opens it and signs in, they tap the video once to add it. The markers and saved loops come with it.</p>
+  <div class="srow"><button class="ok" id="sCopy">Copy link</button><button id="sNative" hidden>Share…</button></div>
+  <p class="sm" id="sLinkNote">The link only opens for people who can already see this file in Google Drive.</p>
+  <div id="sInv">
+    <h3>Invite by email as an editor</h3>
+    <p class="sm">Gives them edit access to the file in Drive, so they can open it and change markers too. Google emails them the link.</p>
+    <form class="sform" id="sForm"><input type="email" id="sEmail" placeholder="friend@gmail.com" required autocomplete="email" aria-label="Friend's email"><button class="ok" id="sGo">Invite</button></form>
+    <p class="sres" id="sRes" role="status"></p>
+  </div>
+  <p class="sm" id="sNo" hidden>You can't share this file in Drive. Ask its owner to invite your friend.</p>
+  <div class="drow"><button id="sClose">Done</button></div>
+</div></div>
+
+<div class="reauth" id="reauth" hidden role="alert"><span id="reauthMsg"></span><button id="reauthBtn">Reconnect</button></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://apis.google.com/js/api.js" async></script>
+<script src="app.js"></script>
+</body>
+</html>
